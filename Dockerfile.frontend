@@ -1,0 +1,24 @@
+FROM node:lts AS builder
+
+ARG API_URL=http://localhost:3000
+ENV VITE_API_URL=$API_URL
+
+WORKDIR /app/webui
+COPY webui/ .
+
+RUN yarn build-prod
+
+FROM nginx:stable
+
+COPY --from=builder /app/webui/dist /usr/share/nginx/html
+
+# Configurazione nginx per SPA
+RUN echo 'server { \n\
+    listen 80; \n\
+    location / { \n\
+        root /usr/share/nginx/html; \n\
+        index index.html index.htm; \n\
+        try_files $uri $uri/ /index.html; \n\
+    } \n\
+}' > /etc/nginx/conf.d/default.conf
+

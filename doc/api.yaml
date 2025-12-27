@@ -1,0 +1,878 @@
+openapi: 3.0.3
+info:
+  title: WASA-Exam
+  description: API for the WASA Exam project - Echo Chat Application
+  version: 1.0.0
+
+security: []
+
+tags:
+  - name: Auth
+    description: Authentication endpoints
+  - name: Profile
+    description: User profile management
+  - name: Conversation
+    description: Conversation management
+  - name: Message
+    description: Message management
+  - name: Reaction
+    description: Message reactions
+  - name: Group
+    description: Group conversation management
+  - name: Health
+    description: Health check endpoints
+
+paths:
+  /:
+    get:
+      tags:
+        - Auth
+      summary: Hello world
+      operationId: getHelloWorld
+      security: []
+      responses:
+        '200':
+          description: Hello message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Hello, World!"
+
+  /login:
+    post:
+      tags:
+        - Auth
+      summary: Log in or create account
+      operationId: doLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 16
+                  example: "Maria"
+      responses:
+        "200":
+          description: Logged in or Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  identifier:
+                    type: string
+                    example: "user123token"
+                  id:
+                    type: string
+                    example: "u1"
+                  username:
+                    type: string
+                    example: "Maria"
+                  photo:
+                    type: string
+                    format: byte
+                    nullable: true
+                  description:
+                    type: string
+                    example: "Hey, I'm using Echo!"
+                    nullable: true
+        "400":
+          description: Error in request
+
+  /searchby:
+    get:
+      tags:
+        - Profile
+      summary: Search users by username
+      operationId: searchByUsername
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Username to search for
+      responses:
+        '200':
+          description: List of matching users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+
+  /user/username:
+    put:
+      tags:
+        - Profile
+      summary: Change username
+      operationId: setMyUserName
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 16
+      responses:
+        '204':
+          description: Username updated successfully
+        '400':
+          description: Invalid username or error
+
+  /user/photo:
+    put:
+      tags:
+        - Profile
+      summary: Set profile photo
+      operationId: setMyPhoto
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - photo
+              properties:
+                photo:
+                  type: string
+                  format: byte
+                  description: Base64 encoded image
+      responses:
+        '204':
+          description: Photo updated successfully
+        '400':
+          description: Invalid photo or error
+
+  /user/description:
+    put:
+      tags:
+        - Profile
+      summary: Set user description
+      operationId: setMyDescription
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - description
+              properties:
+                description:
+                  type: string
+                  maxLength: 100
+                  example: "Hey, I'm using Echo!"
+      responses:
+        '204':
+          description: Description updated successfully
+        '400':
+          description: Invalid description or error
+
+  /conversations:
+    get:
+      tags:
+        - Conversation
+      summary: Get all conversations
+      operationId: getMyConversations
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+        '401':
+          description: Unauthorized
+
+  /conversations/{conversationId}:
+    get:
+      tags:
+        - Conversation
+      summary: Get single conversation details
+      operationId: getConversation
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID of the conversation
+      responses:
+        '200':
+          description: Conversation details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '404':
+          description: Conversation not found
+
+    delete:
+      tags:
+        - Conversation
+      summary: Delete a conversation
+      operationId: deleteConversation
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Conversation deleted successfully
+        '404':
+          description: Conversation not found
+
+  /conversations/{conversationId}/members:
+    get:
+      tags:
+        - Group
+      summary: Get conversation members
+      operationId: getConversationMembers
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '404':
+          description: Conversation not found
+
+  /conversations/{conversationId}/messages:
+    post:
+      tags:
+        - Message
+      summary: Send a message
+      operationId: sendMessage
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - content
+              properties:
+                content:
+                  type: object
+                  required:
+                    - type
+                    - value
+                  properties:
+                    type:
+                      type: string
+                      enum: [text, photo]
+                    value:
+                      type: string
+                replyTo:
+                  type: string
+                  description: ID of message to reply to (optional)
+      responses:
+        '201':
+          description: Message sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          description: Invalid message or error
+        '404':
+          description: Conversation not found
+
+  /conversations/{conversationId}/messages/{messageId}:
+    delete:
+      tags:
+        - Message
+      summary: Delete a message
+      operationId: deleteMessage
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Message deleted successfully
+        '404':
+          description: Message or conversation not found
+
+  /conversations/{conversationId}/messages/{messageId}/status:
+    post:
+      tags:
+        - Message
+      summary: Set message delivery status
+      operationId: setMessageStatus
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [sent, delivered, read]
+      responses:
+        '204':
+          description: Status updated successfully
+        '400':
+          description: Invalid status
+
+  /conversations/{conversationId}/messages/{messageId}/forward:
+    post:
+      tags:
+        - Message
+      summary: Forward a message to another conversation
+      operationId: forwardMessage
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - targetConversationId
+              properties:
+                targetConversationId:
+                  type: string
+      responses:
+        '201':
+          description: Message forwarded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '404':
+          description: Message or target conversation not found
+
+  /conversations/{conversationId}/messages/{messageId}/comment:
+    post:
+      tags:
+        - Reaction
+      summary: Add a reaction to a message
+      operationId: commentMessage
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+              properties:
+                type:
+                  type: string
+                  enum: [like, heart, laugh, sad_face, angry_face]
+      responses:
+        '200':
+          description: Reaction added successfully
+        '400':
+          description: Invalid reaction type
+        '404':
+          description: Message or conversation not found
+
+    delete:
+      tags:
+        - Reaction
+      summary: Remove a reaction from a message
+      operationId: uncommentMessage
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reaction removed successfully
+        '400':
+          description: User hasn't reacted with this type
+        '404':
+          description: Message or conversation not found
+
+  /direct-conversations:
+    post:
+      tags:
+        - Conversation
+      summary: Create or get direct conversation with a user
+      operationId: createDirectConversation
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - peerUserId
+              properties:
+                peerUserId:
+                  type: string
+                  description: ID of the user to chat with
+      responses:
+        '201':
+          description: Direct conversation created or retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          description: Invalid user ID or error
+        '404':
+          description: User not found
+
+  /groups:
+    post:
+      tags:
+        - Group
+      summary: Create a new group conversation
+      operationId: createGroup
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - groupName
+                - members
+              properties:
+                groupName:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                members:
+                  type: array
+                  items:
+                    type: string
+                  description: IDs of users to add to the group
+                groupPhoto:
+                  type: string
+                  format: byte
+                  nullable: true
+                  description: Base64 encoded group photo
+      responses:
+        '201':
+          description: Group created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          description: Invalid group data or error
+
+  /groups/{groupId}:
+    post:
+      tags:
+        - Group
+      summary: Add a user to a group
+      operationId: addToGroup
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+              properties:
+                username:
+                  type: string
+      responses:
+        '204':
+          description: User added to group successfully
+        '400':
+          description: Invalid operation or user already in group
+        '404':
+          description: Group or user not found
+
+    delete:
+      tags:
+        - Group
+      summary: Leave or remove a user from group
+      operationId: leaveGroup
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Successfully left or removed from group
+        '400':
+          description: Invalid operation or user not in group
+        '404':
+          description: Group not found
+
+  /groups/{groupId}/name:
+    put:
+      tags:
+        - Group
+      summary: Change group name
+      operationId: setGroupName
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - newName
+              properties:
+                newName:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+      responses:
+        '204':
+          description: Group name updated successfully
+        '400':
+          description: Invalid name or error
+        '404':
+          description: Group not found
+
+  /groups/{groupId}/photo:
+    put:
+      tags:
+        - Group
+      summary: Set group photo
+      operationId: setGroupPhoto
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - groupPhoto
+              properties:
+                groupPhoto:
+                  type: string
+                  format: byte
+                  description: Base64 encoded image
+      responses:
+        '204':
+          description: Group photo updated successfully
+        '400':
+          description: Invalid photo or error
+        '404':
+          description: Group not found
+
+  /liveness:
+    get:
+      tags:
+        - Health
+      summary: Health check endpoint
+      operationId: liveness
+      security: []
+      responses:
+        '200':
+          description: Server is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - username
+      properties:
+        id:
+          type: string
+          example: "u1"
+        username:
+          type: string
+          example: "Maria"
+        photo:
+          type: string
+          format: byte
+          nullable: true
+          description: Base64 encoded profile photo
+        description:
+          type: string
+          nullable: true
+          example: "Hey, I'm using Echo!"
+          maxLength: 100
+
+    Reaction:
+      type: object
+      required:
+        - type
+        - authorId
+      properties:
+        type:
+          type: string
+          enum: [like, heart, laugh, sad_face, angry_face]
+        authorId:
+          type: string
+          example: "u1"
+        username:
+          type: string
+          nullable: true
+
+    Message:
+      type: object
+      required:
+        - id
+        - sender
+        - content
+        - timestamp
+      properties:
+        id:
+          type: string
+          example: "msg1"
+        sender:
+          $ref: '#/components/schemas/User'
+        content:
+          type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              type: string
+              enum: [text, photo]
+            value:
+              type: string
+        timestamp:
+          type: string
+          format: date-time
+        message_status:
+          type: string
+          enum: [sent, delivered, read]
+          nullable: true
+        reactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reaction'
+          nullable: true
+        repliedTo:
+          type: object
+          nullable: true
+          description: Original message being replied to
+          properties:
+            id:
+              type: string
+            preview:
+              type: string
+        forwarded_from:
+          type: boolean
+          nullable: true
+
+    Conversation:
+      type: object
+      required:
+        - id
+        - name
+        - isGroup
+      properties:
+        id:
+          type: string
+          example: "conv1"
+        name:
+          type: string
+          example: "Chat"
+        profilePhoto:
+          type: string
+          format: byte
+          nullable: true
+          description: Base64 encoded conversation photo
+        photo:
+          type: string
+          format: byte
+          nullable: true
+          description: Base64 encoded conversation photo (alternative field)
+        description:
+          type: string
+          nullable: true
+        isGroup:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastMessage:
+          allOf:
+            - $ref: '#/components/schemas/Message'
+          nullable: true
+        membersIds:
+          type: array
+          items:
+            type: string
+          nullable: true
+          description: IDs of conversation members
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+          nullable: true
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+          nullable: true
+        creatorId:
+          type: string
+          nullable: true
+          description: ID of the user who created the group
